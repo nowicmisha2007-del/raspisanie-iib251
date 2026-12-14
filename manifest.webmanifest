@@ -1,0 +1,15 @@
+{
+  "name": "ИИб-251 · Расписание",
+  "short_name": "ИИб-251",
+  "description": "Расписание группы ИИб-251 (КузГТУ)",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1117",
+  "theme_color": "#0f1117",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
