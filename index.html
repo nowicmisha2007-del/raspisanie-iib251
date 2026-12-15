@@ -182,15 +182,32 @@ function parseHtml(html){const days={};
      ls.push({slot:s,type:t,text:body})}}
    days[key]=ls}}
  return days}
+// Цепочка источников:
+// 1) ./data/rasp.html — копия расписания, которую GitHub Actions скачивает раз в сутки (тот же домен, CORS не нужен);
+// 2) прямой запрос к kuzstu.ru;
+// 3) публичные CORS-прокси (по очереди).
+const LOCAL_RASP='./data/rasp.html';
+const PROXIES=[
+ {name:'allorigins',url:u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)},
+ {name:'corsproxy.io',url:u=>'https://corsproxy.io/?'+encodeURIComponent(u)},
+ {name:'codetabs',url:u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)}];
+async function fetchHtml(url){ // пробует все источники по очереди, валидирует ответ
+ for(const src of [{name:'github',url:LOCAL_RASP},{name:'напрямую',url:url}].concat(PROXIES)){
+  try{const r=await fetch(src.url,{cache:'no-store'});if(!r.ok)continue;
+   const html=new TextDecoder('windows-1251').decode(await r.arrayBuffer());
+   if(!/<TABLE/i.test(html))continue; // ответ прокси не тот HTML
+   const days=parseHtml(html);
+   if(Object.keys(days).length<10)continue; // парсер нашёл слишком мало дней — пробуем следующий источник
+   return {days:days,source:src.name}
+  }catch(e){} }
+ return null}
 async function refresh(){const btn=document.getElementById('btnRefresh');btn.classList.add('spin');
  setStatus('Обновляю данные с сайта КузГТУ…');
- try{const r=await fetch(URL_RASP,{cache:'no-store'});if(!r.ok)throw 0;
-  const html=new TextDecoder('windows-1251').decode(await r.arrayBuffer());
-  const days=parseHtml(html);if(Object.keys(days).length<10)throw 0;
-  DATA=days;UPDATED=Date.now();localStorage.setItem(KEY,JSON.stringify({days:days,updated:UPDATED}));
-  render();setStatus('Данные обновлены с сайта КузГТУ')
- }catch(e){render();
-  setStatus('Не удалось обновить: сайт недоступен или заблокирован CORS.<br>Расписание на сайте: <a href="'+URL_RASP+'" style="color:var(--acc)">kuzstu.ru · ИИб-251</a>')}
+ const res=await fetchHtml(URL_RASP);
+ if(res){DATA=res.days;UPDATED=Date.now();localStorage.setItem(KEY,JSON.stringify({days:res.days,updated:UPDATED}));
+  render();setStatus('Данные обновлены с сайта КузГТУ'+({'github':' (копия GitHub Actions)','напрямую':''}[res.source]||' (через прокси: '+res.source+')'))}
+ else{render();
+  setStatus('Не удалось обновить: все источники недоступны.<br>Расписание на сайте: <a href="'+URL_RASP+'" style="color:var(--acc)">kuzstu.ru · ИИб-251</a>')}
  btn.classList.remove('spin')}
 const THEME_KEY='rasp_theme';let theme=localStorage.getItem(THEME_KEY)||'dark';
 function applyTheme(){document.body.classList.toggle('light',theme==='light');
